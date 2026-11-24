@@ -49,6 +49,7 @@
  const defaults=mode=>mode==='gift'?{mode:'gift'}:generate(mode,mode==='money'?1:0,mode==='money'?1000:3);
  if(typeof module!=='undefined'&&module.exports){module.exports={generate,defaults,unit,TITLES,actorName};return;}
  const $=id=>document.getElementById(id);
+ const streamerOnly=()=>document.body?.dataset?.gameEdition==='streamer';
  let api,current,draftKey='',pendingSwitch=null;
  const role=()=>window.DreamRoom?.role||'solo';
  const owner=()=>['host','solo'].includes(role());
@@ -75,13 +76,14 @@
   try{const g=api.getGame();if(seriesLocked())throw Error('本大局沿用首局金额，不能重新设置九个数值');if(!canApply(g))throw Error('只能在本局选箱前应用数值；房间中请先等待同步');const min=readNumber('modeMin'),max=readNumber('modeMax');const values=Array.from(document.querySelectorAll('[data-pool-value]'),n=>{if(n.value.trim()==='')throw Error('请填好全部九个数值');return Number(n.value);});const config=Engine.makePool({mode:g.mode,min,max,values}).config;if(window.NumericStart?.intercept(config))return;api.applyConfig(config);remember(config);feedback(role()==='player'?'已发送，等待房主确认数值。':'九个数值已应用并重新打乱。');}catch(e){feedback(e.message,true);}
  }
  function switchMode(mode){
-  try{if(!owner())throw Error('房间版本由房主切换');if(api.isBusy())throw Error('动画进行中，请稍后切换');if(!TITLES[mode])throw Error('无效版本');const g=api.getGame();if(seriesActive()&&(g.mode||'gift')!==mode)throw Error('计分对战进行中，不能切换版本；请先结束本大局');if((g.mode||'gift')===mode){if(!window.MobilePages?.focus('settings'))$('modeSetup').scrollIntoView({behavior:'smooth',block:'start'});return;}
+  try{if(streamerOnly())return false;if(!owner())throw Error('房间版本由房主切换');if(api.isBusy())throw Error('动画进行中，请稍后切换');if(!TITLES[mode])throw Error('无效版本');const g=api.getGame();if(seriesActive()&&(g.mode||'gift')!==mode)throw Error('计分对战进行中，不能切换版本；请先结束本大局');if((g.mode||'gift')===mode){if(!window.MobilePages?.focus('settings'))$('modeSetup').scrollIntoView({behavior:'smooth',block:'start'});return;}
    const perform=()=>{if(!owner())throw Error('只有房主可更换模式');if(api.isBusy())throw Error('动画或房间请求进行中，请稍后再更换模式');if(seriesActive())throw Error('计分对战进行中，不能切换版本；请先结束本大局');const result=api.switchMode(remembered(mode));pendingSwitch=null;Promise.resolve(result).catch(switchError);};
    if(!['select','ended'].includes(g.phase)){pendingSwitch={mode,key:configKey(g)};api.show('切换到'+TITLES[mode]+'？','<p>切换会结束当前这局并重新准备九只宝箱。房间码与在线连接保留。</p><button id="confirmModeSwitch" class="primary" type="button">确认切换版本</button>');$('confirmModeSwitch').onclick=()=>{try{if(!owner())throw Error('只有房主可更换模式');if(api.isBusy())throw Error('动画或房间请求进行中，请稍后再试');if(!pendingSwitch||configKey(api.getGame())!==pendingSwitch.key)throw Error('对局已变化，请重新选择模式');$('modal').close();perform();}catch(error){pendingSwitch=null;switchError(error);}};}
    else perform();
   }catch(e){switchError(e);}
  }
  function openSwitcher(){
+  if(streamerOnly())return false;
   if(!api||document.querySelector?.('dialog[open]'))return false;
   const allowed=owner()&&!seriesActive();api.show('更换游戏模式','<p>'+(seriesActive()?'计分对战进行中。九档金额仅首局确认，本大局沿用；结束大局后才可切换版本。':allowed?'选择本房间的游戏模式。进行中的对局会再次要求确认。':'当前为'+(role()==='watch'?'围观席':actorName(api.getGame().mode)+'操作席')+'，游戏模式由房主更换。请联系房主选择版本。')+'</p>'+Object.entries(TITLES).map(([mode,title])=>`<button id="switchEdition${mode}" class="secondary" type="button" ${allowed?'':'disabled'}>${title}</button>`).join(''));
   for(const mode of Object.keys(TITLES)){const button=$('switchEdition'+mode);if(button)button.onclick=()=>{if(!owner()){switchError(Error('游戏模式由房主更换'));return;}$('modal').close();switchMode(mode);};}return true;
@@ -112,7 +114,7 @@
  }
  function render(g){
   if(!api)return;current=g;const mode=g.mode||'gift',numeric=mode!=='gift';
-  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=!owner()||api.isBusy()||seriesActive()&&b.dataset.mode!==mode;}
+  for(const b of document.querySelectorAll('[data-mode]')){b.setAttribute('aria-pressed',String(b.dataset.mode===mode));b.disabled=streamerOnly()||!owner()||api.isBusy()||seriesActive()&&b.dataset.mode!==mode;}
   $('modeSetup').hidden=!numeric;$('skipDrink').hidden=mode!=='drink'||g.phase==='ended';$('skipDrink').disabled=!playable()||api.isBusy();
   if(!numeric){$('accept').textContent='接受估值 · 终止追梦 ↗';$('continue').textContent='继续追梦 →';return;}
   $('modeSetupTitle').textContent=mode==='money'?'先定金额范围，再微调九个数':'先定小口数，再自由修改九项';

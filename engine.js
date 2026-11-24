@@ -3,7 +3,7 @@
   const GIFTS = Object.freeze([
     ['嘉年华', '🎡', 30000], ['飞艇', '🚀', 20000], ['抖音一号', '🛸', 10001],
     ['邮轮', '🛳️', 6000], ['钻石跑车', '🏎️', 1500], ['热气球', '🎈', 520],
-    ['比心兔兔', '🐰', 299], ['亲吻', '💋', 99], ['小心心', '💗', 1]
+    ['比心兔兔', '🐰', 299], ['亲吻', '💋', 99], ['云中秘境', '🎐', 13140]
   ].map(([name, icon, score]) => Object.freeze({ name, icon, score })));
   const QUOTE_ROUNDS=Object.freeze([2,4,6,7]);
   function numeric(value,mode,max){
@@ -18,7 +18,7 @@
   function makePool(configuration){
     const mode=configuration?.mode??'gift';
     if(!['gift','money','drink'].includes(mode))throw new RangeError('无效游戏模式');
-    if(mode==='gift')return {mode,config:{mode,min:1,max:30000,values:GIFTS.map(g=>g.score)},gifts:GIFTS};
+    if(mode==='gift')return {mode,config:{mode,min:Math.min(...GIFTS.map(g=>g.score)),max:30000,values:GIFTS.map(g=>g.score)},gifts:GIFTS};
     const limit=mode==='money'?1000000:5;
     const rawMin=configuration.min??0,rawMax=configuration.max??(mode==='money'?1000:5);
     const min=numeric(rawMin,mode,limit),max=numeric(rawMax,mode,limit);
@@ -57,7 +57,7 @@
       this.previousOfferName = null;
       this.lastDeclinedOffer = null;
       this.comparison = null;
-      this.pricesVersion = 'car1500';
+      this.pricesVersion = 'cloud13140';
       this.directorPreset = null;
       this.directorLog = [];
       this.stageEvent = null;
@@ -181,7 +181,7 @@
       const combine = target => {
         let rest = target;
         const items = [];
-        for (const gift of this.gifts) {
+        for (const gift of [...this.gifts].sort((a, b) => b.score - a.score)) {
           if (gift.score > rest) continue;
           const count = Math.floor(rest / gift.score);
           items.push({ ...gift, count });
@@ -369,12 +369,48 @@
     }
   }
   Engine.GIFTS = GIFTS;
+  Engine.PRICES_VERSION = 'cloud13140';
   Engine.makePool=makePool;
   Engine.moneyGift=value=>numericGift(offerValue(value,'money',1000000),'money');
   Engine.reprice = gift => {
     if(!gift)return gift;
-    const items=gift.items?.map(item=>({...item,score:GIFTS.find(g=>g.name===item.name)?.score??item.score}));
-    return {...gift,...(items?{items,score:items.reduce((sum,g)=>sum+g.score*g.count,0)}:{score:GIFTS.find(g=>g.name===gift.name)?.score??gift.score})};
+    if (gift.items) {
+      const items = gift.items.map(Engine.reprice);
+      return {
+        ...gift,
+        name: items.map(item => `${item.name} × ${item.count}`).join(' + '),
+        icon: items[0]?.icon || gift.icon,
+        items,
+        score: items.reduce((sum, item) => sum + item.score * item.count, 0)
+      };
+    }
+    const name = gift.name === '小心心' ? '云中秘境' : gift.name;
+    const current = GIFTS.find(item => item.name === name);
+    return current ? { ...gift, ...current } : { ...gift };
+  };
+  Engine.migrateGiftCatalog = (game, previousVersion = game.pricesVersion) => {
+    if (game.mode !== 'gift' || previousVersion === Engine.PRICES_VERSION) return false;
+    const next = makePool({ mode: 'gift' });
+    game.gifts = next.gifts;
+    game.config = next.config;
+    for (const field of ['offer', 'result', 'original', 'lastDeclinedOffer', 'lastRepriceOffer']) {
+      if (game[field]) game[field] = Engine.reprice(game[field]);
+    }
+    if (game.previousOfferName) {
+      game.previousOfferName = game.previousOfferName.replaceAll('小心心', '云中秘境');
+    }
+    if (game.counterProposal) {
+      game.counterProposal.name = game.counterProposal.items.map(item =>
+        `${game.gifts[item.gift].name} × ${item.count}`
+      ).join(' + ');
+    }
+    game.counterBudget = null;
+    if (game.comparison) {
+      game.comparison.alternative = Engine.reprice(game.comparison.alternative);
+      if (game.result) game._compare(game.comparison.kind, game.comparison.alternative);
+    }
+    game.pricesVersion = Engine.PRICES_VERSION;
+    return true;
   };
   Engine.QUOTE_ROUNDS=QUOTE_ROUNDS;
   if (typeof module !== 'undefined' && module.exports) module.exports = Engine;

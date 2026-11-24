@@ -22,7 +22,22 @@
   renderQuick(picks.map((p,i)=>`<button type="button" class="quick-quote" data-quote="${i}"><span>${Math.round(p.ratio*100)}% 均价</span><strong>${numericLabel(p.value)}</strong><small>点此发出${current.mode==='money'?'金额':'小口数'}报价</small></button>`).join(''));
   const key=current.round+':'+current.phase;if(key!==lastRound){lastRound=key;$('numericQuote').value=String(picks[0].value);}numericDraft();
  }
- function readPrices(){try{const stored=JSON.parse(localStorage.getItem('daydream.owner-prices'));if(Array.isArray(stored)&&stored.length===9&&stored.every(x=>Number.isInteger(x)&&x>0&&x<=10000000)){if(localStorage.getItem('daydream.price-update')!=='car1500'){stored[4]=1500;localStorage.setItem('daydream.owner-prices',JSON.stringify(stored));localStorage.setItem('daydream.price-update','car1500');}return stored;}}catch{}return gifts().map(g=>g.score);}
+ function readPrices(){
+  const defaults=gifts().map(g=>g.score);
+  try{
+   const saved=JSON.parse(localStorage.getItem('daydream.owner-prices'));
+   const valid=Array.isArray(saved)&&saved.length===9&&saved.every(value=>Number.isInteger(value)&&value>0&&value<=10000000);
+   const version=localStorage.getItem('daydream.price-update');
+   const prices=valid?saved:defaults;
+   if(!valid||version!==DreamEngine.PRICES_VERSION){
+    if(version!=='car1500'&&version!==DreamEngine.PRICES_VERSION)prices[4]=1500;
+    prices[8]=13140;
+    localStorage.setItem('daydream.owner-prices',JSON.stringify(prices));
+    localStorage.setItem('daydream.price-update',DreamEngine.PRICES_VERSION);
+   }
+   return prices;
+  }catch{return defaults;}
+ }
  const money=n=>Math.round(n).toLocaleString('zh-CN')+' 抖币';
  function send(gift,count){if(!current||current.phase!=='pricing'||!quoting()||current.reshuffleRequest?.status==='pending')return;if(!Number.isInteger(count)||count<1||count>9999){$('draftCost').textContent='数量请填1至9999的整数';return;}submit([{gift,count}]);}
  function draft(){const gift=Number($('quoteGift').value),count=Number($('quoteCount').value);if(!Number.isInteger(count)||count<1||count>9999){$('draftCost').textContent='数量请填1至9999的整数';return; }const cost=prices[gift]*count,s=stats(current,prices);$('draftCost').textContent='这口价：'+money(cost)+(cost>s.mean?' · 高于剩余均值，注意成本':' · 约为均值的 '+Math.round(cost/s.mean*100)+'%');}

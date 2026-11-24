@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const renderHTMLCache=new WeakMap();
 function renderCached(id,html){const node=$(id);if(renderHTMLCache.get(node)===html)return false;node.innerHTML=html;renderHTMLCache.set(node,html);return true;}
-const assets=['carnival.png','airship.svg','douyin.png','cruise.png','car.svg','balloon.png','rabbit.svg','kiss.png','heart.png'];
+const assets=['carnival.png','airship.svg','douyin.png','cruise.png','car.svg','balloon.png','rabbit.svg','kiss.png','cloud-realm.png'];
 let game=new DreamEngine(),busy=false,revealingBox=null,muted=true,log=[],offerStarted=0,lastShuffleGame='';
 const pool=()=>game.gifts||DreamEngine.GIFTS;
 const shuffling=()=>game.stageEvent?.kind==='shuffle'&&game.stageEvent.active===true;
@@ -18,7 +18,7 @@ function normalizeMoneyState(state){
  if(state.comparison){state.comparison={...state.comparison,alternative:roundGift(state.comparison.alternative)};if(state.result){const a=state.result.value,b=state.comparison.alternative.value;state.comparison.verdict=a>b?'win':a<b?'loss':'even';}}
  return before!==JSON.stringify([state.config,state.gifts,state.offer,state.result,state.original,state.lastDeclinedOffer,state.comparison,state.poolProposal]);
 }
-function art(g,cls='gift-art'){if(g.kind==='money'||g.kind==='drink')return `<span class="${cls} numeric-art kind-${g.kind}"><strong>${Number(g.value)}</strong><small>${g.kind==='money'?'元':'小口'}</small></span>`;const visual=g.items?.[0]||g;const i=DreamEngine.GIFTS.findIndex(x=>x.name===visual.name);return `<img class="${cls}" src="assets/${assets[i]}" alt="${visual.name}">`;}
+function art(g,cls='gift-art'){if(g.kind==='money'||g.kind==='drink')return `<span class="${cls} numeric-art kind-${g.kind}"><strong>${Number(g.value)}</strong><small>${g.kind==='money'?'元':'小口'}</small></span>`;const visual=g.items?.[0]||g;const i=DreamEngine.GIFTS.findIndex(x=>x.name===visual.name);const image=visual.name==='小心心'?'heart.png':assets[i];return `<img class="${cls}" src="assets/${image}" alt="${visual.name}">`;}
 function tone(win=false){if(muted)return;try{const a=new(window.AudioContext||window.webkitAudioContext)();[0,1,2].forEach((n)=>{const o=a.createOscillator(),v=a.createGain();o.connect(v);v.connect(a.destination);o.frequency.value=(win?523:330)*[1,1.25,1.5][n];v.gain.setValueAtTime(.035,a.currentTime+n*.1);v.gain.exponentialRampToValueAtTime(.001,a.currentTime+n*.1+.35);o.start(a.currentTime+n*.1);o.stop(a.currentTime+n*.1+.4)});setTimeout(()=>a.close(),1000)}catch{}}
 function render(){if(game.stageEvent?.kind==='shuffle')lastShuffleGame=game.gameId;window.MobilePages?.render(game);const p=game.phase,playable=!window.DreamRoom||DreamRoom.canPlay(),pendingBox=window.DreamRoom?.pendingBox;document.body.dataset.phase=p;$('round').textContent=String(game.round).padStart(2,'0');$('progress').value=game.round;
 const hints={select:['先选一个，留住你的梦想','点击一个编号箱，作为本局保留箱。'],pricing:['等待庄家给你报价','本轮礼物已揭晓，庄家正在决定这一口价。'],open:['排除一个箱子，离梦想更近一步','打开其他箱子，看看哪份礼物与本局告别。'],offer:['这份估值，你愿意收下吗？','接受即终止本局；继续则放弃当前估值。'],final:['最后两箱，换还是不换？','保留原箱或换成另一箱，选择后立即揭晓。'],ended:['这一局，梦想已有答案','可以看看原箱，或重新开启一段梦想。']};$('phase').textContent=hints[p][0];$('hint').textContent=p==='open'?`再开 ${DreamEngine.QUOTE_ROUNDS.find(n=>n>game.round)-game.round} 个箱子，就会收到下一份报价。`:hints[p][1];
@@ -262,7 +262,37 @@ window.DreamRoom?.init({render,reset,act,
  prepareRoom:()=>{game.started=false;render();},
  publicState:()=>RoomCore.publicState(game),
  save:()=>({game:game.snapshot(),original:game.original||null,offerStarted}),
- restore:s=>{if(!s)return false;game=Object.assign(new DreamEngine(),s.game);const needStart=!Object.prototype.hasOwnProperty.call(s.game,'started')&&s.game.phase==='select',oldCadence=s.game.cadence!=='2-2-2-1',migrated=needStart||oldCadence||!Object.prototype.hasOwnProperty.call(s.game,'initialSelected')||s.game.pricesVersion!=='car1500';if(needStart)game.started=false;if(s.game.pricesVersion!=='car1500'){game.pricesVersion='car1500';for(const key of ['offer','result','lastDeclinedOffer'])game[key]=DreamEngine.reprice(game[key]);if(game.comparison){game.comparison.alternative=DreamEngine.reprice(game.comparison.alternative);game._compare(game.comparison.kind,game.comparison.alternative);}}game.initialSelected??=game.selected;game.finalChoice??=null;if(oldCadence){game.cadence='2-2-2-1';if(['offer','pricing'].includes(game.phase)&&!DreamEngine.QUOTE_ROUNDS.includes(game.round)){game.phase=game.round>=7?'final':'open';game.offer=null;}if(game.phase==='open'){game.offer=null;if(game.round>=7)game.phase='final';}}if(game.stageEvent?.active){game.stageEvent.active=false;busy=false;}game.original=s.original;const numericStartMigrated=game.mode!=='gift'&&game.phase==='select'&&game.selected===null&&!Object.prototype.hasOwnProperty.call(s.game,'poolProposal');if(numericStartMigrated)game.started=false;const moneyMigrated=normalizeMoneyState(game);offerStarted=s.offerStarted||0;log=game.opened.map((b,i)=>`<span>第 ${i+1} 轮 · ${b+1}号箱</span><strong>${pool()[game.boxes[b]].name}</strong>`).reverse();render();return migrated||moneyMigrated||numericStartMigrated;},
+ restore:s=>{
+  if(!s)return false;
+  game=Object.assign(new DreamEngine(),JSON.parse(JSON.stringify(s.game)));
+  game.original=s.original?JSON.parse(JSON.stringify(s.original)):null;
+  const needStart=!Object.prototype.hasOwnProperty.call(s.game,'started')&&s.game.phase==='select';
+  const oldCadence=s.game.cadence!=='2-2-2-1';
+  const catalogMigrated=DreamEngine.migrateGiftCatalog(game,s.game.pricesVersion||null);
+  const migrated=needStart||oldCadence||!Object.prototype.hasOwnProperty.call(s.game,'initialSelected')||catalogMigrated;
+  if(needStart)game.started=false;
+  game.initialSelected??=game.selected;
+  game.finalChoice??=null;
+  if(oldCadence){
+   game.cadence='2-2-2-1';
+   if(['offer','pricing'].includes(game.phase)&&!DreamEngine.QUOTE_ROUNDS.includes(game.round)){
+    game.phase=game.round>=7?'final':'open';
+    game.offer=null;
+   }
+   if(game.phase==='open'){
+    game.offer=null;
+    if(game.round>=7)game.phase='final';
+   }
+  }
+  if(game.stageEvent?.active){game.stageEvent.active=false;busy=false;}
+  const numericStartMigrated=game.mode!=='gift'&&game.phase==='select'&&game.selected===null&&!Object.prototype.hasOwnProperty.call(s.game,'poolProposal');
+  if(numericStartMigrated)game.started=false;
+  const moneyMigrated=normalizeMoneyState(game);
+  offerStarted=s.offerStarted||0;
+  log=game.opened.map((b,i)=>`<span>第 ${i+1} 轮 · ${b+1}号箱</span><strong>${pool()[game.boxes[b]].name}</strong>`).reverse();
+  render();
+  return migrated||moneyMigrated||numericStartMigrated;
+ },
  loadPublic:s=>{const previous=game.phase;game=s;game.mode??='gift';game.gifts=game.mode==='gift'?DreamEngine.GIFTS:s.pool.map(g=>({...g,score:g.value}));normalizeMoneyState(game);busy=false;log=s.opened.map((b,i)=>`<span>第 ${i+1} 轮 · ${b+1}号箱</span><strong>${pool()[s.boxes[b]].name}</strong>`).reverse();render();if(previous!=='ended'&&s.phase==='ended'){celebrate();tone(true)}}
 });
 

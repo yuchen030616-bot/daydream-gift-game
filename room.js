@@ -8,6 +8,16 @@
   const room={role:'solo',code:'',clients:[],peers:new Map(),rev:0,lastAt:0,lastHost:0,playerId:null,playerSeen:0,pending:null,acks:[],seen:new Set(),id:C.id(),ready:false,working:false,closed:false};
   let adapter,timer,receiveChain=Promise.resolve(),sendChain=Promise.resolve(),heartbeatAt=0,owner=null,cipher,lastBroadcastAt=0,renderKey='';
   const storageKey=code=>'daydream.owner.'+code;
+  const streamerOnly=()=>document.body?.dataset?.gameEdition==='streamer';
+  function redirectOtherEdition(state){
+    if(!streamerOnly()||!['money','drink'].includes(state?.mode))return false;
+    const target=new URL('dream.html',location.href);
+    const current=new URL(location.href);
+    target.search=current.search;
+    target.hash=current.hash;
+    location.replace(target.href);
+    return true;
+  }
   let guestIdentity=null,guestExchange=null,guestIdentityPersistent=true;const memoryIdentities=new Map(),memoryExchanges=new Map();
   let authorityPin=null,stagedTransfer=null,commitRetry=null,handoffStarting=false;
   room.handoff=null;const hostConsents=new Set();
@@ -273,8 +283,15 @@
   }
   function roster(){return [{name:room.name||'匿名',role:'host'},...Array.from(room.peers,([id,p])=>({id,name:p.name||'匿名',role:id===room.playerId?'player':'watch',invitable:!!p.pub&&p.keyCode===id&&Date.now()-p.at<24000&&id!==room.playerId,handoffInvitable:!!p.pub&&!!p.exchangePub&&p.keyCode===id&&Date.now()-p.at<24000}))];}
   function note(s){$('roomNotice').textContent=s;}
-  function linked(role){const u=new URL(role==='player'?'player.html':'watch.html',location.href);u.search='';u.hash=new URLSearchParams({room:room.code,...(isAlias(room.alias)?{code:room.alias}:{}),...(role==='player'?owner.operatorGrant?{request:'1'}:{play:owner.token}:{view:'1'})}).toString();return u.href;}
-  function canonicalizeHostUrl(){const url=new URL('index.html',location.href);url.search='';url.hash=new URLSearchParams({room:room.code,...(isAlias(room.alias)?{code:room.alias}:{})}).toString();try{if(typeof history!=='undefined'&&typeof history.replaceState==='function'){history.replaceState(null,'',url.href);return true;}}catch{}if(typeof location.replace==='function'){location.replace(url.href);return true;}return false;}
+  function linked(role){
+    const entry=streamerOnly()?'streamer.html':role==='player'?'player.html':'watch.html';
+    const url=new URL(entry,location.href);
+    url.search='';
+    const permission=role==='player'?owner.operatorGrant?{request:'1'}:{play:owner.token}:{view:'1'};
+    url.hash=new URLSearchParams({room:room.code,...(isAlias(room.alias)?{code:room.alias}:{}),...permission,...(streamerOnly()?{intent:role}:{})}).toString();
+    return url.href;
+  }
+  function canonicalizeHostUrl(){const url=new URL(streamerOnly()?'streamer.html':'index.html',location.href);url.search='';url.hash=new URLSearchParams({room:room.code,...(isAlias(room.alias)?{code:room.alias}:{})}).toString();try{if(typeof history!=='undefined'&&typeof history.replaceState==='function'){history.replaceState(null,'',url.href);return true;}}catch{}if(typeof location.replace==='function'){location.replace(url.href);return true;}return false;}
   function canPlay(){return room.role==='solo'||room.role==='player'&&room.ready&&hostFresh()&&room.playerId===room.id&&!room.pending&&!room.handoff;}
   function update(){
     document.body.dataset.roomRole=room.role;
@@ -324,6 +341,7 @@
       const reply=Array.isArray(d.syncReplies)&&d.syncReplies.slice(0,100).find(c=>c.peer===room.id&&c.nonce===room.syncNonce&&validNonce(c.challenge));
       if(!room.clockSynced&&reply&&room.syncNonce&&monotonic()-room.syncIssued<=10000){room.hostOffset=d.at-now;room.hostEpoch=d.at;room.hostEpochMono=monotonic();room.clockSynced=true;}
       if(Math.abs(hostNow()-d.at)>24000){room.expiredStates=(room.expiredStates||0)+1;if(room.clockSynced){room.clockSynced=false;room.syncNonce='';}hello();update();return;}
+      if(redirectOtherEdition(d.state))return;
       const changed=!room.ready||room.rev!==d.rev;
       // Retry this revision after a rendering error; never mark unapplied state ready.
       if(changed){try{adapter.loadPublic(d.state);}catch{room.applyErrors++;update();return;}}
@@ -469,6 +487,7 @@
     code=C.normalize(code);
     closeDirectory();room.alias='';
     const saved=store.get(storageKey(code));owner=!token&&!forceWatch&&saved&&!saved.transferred&&!saved.staged&&saved.expires>Date.now()?saved:null;
+    if(owner&&redirectOtherEdition(owner.saved?.game))return;
     authorityPin=store.get('daydream.authority.'+code);stagedTransfer=saved?.staged?saved:null;commitRetry=saved?.transferred&&saved.commit?{id:JSON.parse(saved.commit.data).id,target:saved.targetPeer,seq:saved.seq,packet:saved.commit,lastSend:-Infinity}:null;room.handoff=null;
     hostConsents.clear();try{for(const id of JSON.parse(sessionStorage.getItem('daydream.hostConsents.'+code))||[])hostConsents.add(id);}catch{}
     guestIdentity=null;room.nextPlayers=[];room.operatorGrant=owner?.operatorGrant||null;

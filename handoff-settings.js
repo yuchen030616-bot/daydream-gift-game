@@ -15,7 +15,7 @@
   const out={};
   for(const key of keys){const v=Object.prototype.hasOwnProperty.call(value,key)?value[key]:null;
    if(key==='daydream.owner-prices'){if(v!==null&&(!Array.isArray(v)||v.length!==9||!v.every(n=>Number.isInteger(n)&&n>=1&&n<=10000000)))throw Error('礼物单价无效');out[key]=v&&[...v];}
-   else if(key==='daydream.price-update'){if(v!==null&&v!=='car1500')throw Error('礼物版本无效');out[key]=v;}
+   else if(key==='daydream.price-update'){if(v!==null&&!['car1500','cloud13140'].includes(v))throw Error('礼物版本无效');out[key]=v;}
    else out[key]=preset(v,key.endsWith('.money')?'money':key.endsWith('.drink')?'drink':null);
   }
   return out;
