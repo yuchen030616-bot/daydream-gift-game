@@ -3,7 +3,7 @@
   const GIFTS = Object.freeze([
     ['嘉年华', '🎡', 30000], ['飞艇', '🚀', 20000], ['抖音一号', '🛸', 10001],
     ['邮轮', '🛳️', 6000], ['钻石跑车', '🏎️', 1500], ['热气球', '🎈', 520],
-    ['比心兔兔', '🐰', 299], ['亲吻', '💋', 99], ['云中秘境', '🎐', 13140]
+    ['比心兔兔', '🐰', 299], ['亲吻', '💋', 99], ['小心心', '💗', 1]
   ].map(([name, icon, score]) => Object.freeze({ name, icon, score })));
   const QUOTE_ROUNDS=Object.freeze([2,4,6,7]);
   function numeric(value,mode,max){
@@ -57,7 +57,7 @@
       this.previousOfferName = null;
       this.lastDeclinedOffer = null;
       this.comparison = null;
-      this.pricesVersion = 'cloud13140';
+      this.pricesVersion = Engine.PRICES_VERSION;
       this.directorPreset = null;
       this.directorLog = [];
       this.stageEvent = null;
@@ -369,7 +369,7 @@
     }
   }
   Engine.GIFTS = GIFTS;
-  Engine.PRICES_VERSION = 'cloud13140';
+  Engine.PRICES_VERSION = 'heart1';
   Engine.makePool=makePool;
   Engine.moneyGift=value=>numericGift(offerValue(value,'money',1000000),'money');
   Engine.reprice = gift => {
@@ -384,7 +384,7 @@
         score: items.reduce((sum, item) => sum + item.score * item.count, 0)
       };
     }
-    const name = gift.name === '小心心' ? '云中秘境' : gift.name;
+    const name = gift.name === '云中秘境' ? '小心心' : gift.name;
     const current = GIFTS.find(item => item.name === name);
     return current ? { ...gift, ...current } : { ...gift };
   };
@@ -397,7 +397,7 @@
       if (game[field]) game[field] = Engine.reprice(game[field]);
     }
     if (game.previousOfferName) {
-      game.previousOfferName = game.previousOfferName.replaceAll('小心心', '云中秘境');
+      game.previousOfferName = game.previousOfferName.replaceAll('云中秘境', '小心心');
     }
     if (game.counterProposal) {
       game.counterProposal.name = game.counterProposal.items.map(item =>

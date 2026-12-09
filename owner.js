@@ -30,8 +30,8 @@
    const version=localStorage.getItem('daydream.price-update');
    const prices=valid?saved:defaults;
    if(!valid||version!==DreamEngine.PRICES_VERSION){
-    if(version!=='car1500'&&version!==DreamEngine.PRICES_VERSION)prices[4]=1500;
-    prices[8]=13140;
+    if(!['car1500','cloud13140',DreamEngine.PRICES_VERSION].includes(version))prices[4]=defaults[4];
+    if(version!=='car1500')prices[8]=defaults[8];
     localStorage.setItem('daydream.owner-prices',JSON.stringify(prices));
     localStorage.setItem('daydream.price-update',DreamEngine.PRICES_VERSION);
    }

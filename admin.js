@@ -3,7 +3,7 @@
  'use strict';
  const $=id=>document.getElementById(id),SESSION_MS=30*60*1000,SESSION_KEY='daydream.admin.session.v2';
  const HASH='c48785dc07c8369e512911d4cefbdea2272320a23655efd25e63c925b099d0ea';
- const images=['carnival.png','airship.svg','douyin.png','cruise.png','car.svg','balloon.png','rabbit.svg','kiss.png','cloud-realm.png'];
+ const images=['carnival.png','airship.svg','douyin.png','cruise.png','car.svg','balloon.png','rabbit.svg','kiss.png','heart.png'];
  const phases={select:'等待选箱',open:'正在开箱',pricing:'等待你报价',offer:'报价已发出',final:'最后两箱',ended:'本局已结束'};
  let api,current,until=0,expiresAt=0,unlocking=false,failures=0,blockedUntil=0,confirming=null,peek=false,lastRole='',lastGame='',activeTab='treasure',authEpoch=0,giftPoolKey='',targetPoolKey='',roomBrowser=null,roomRows=[],roomBrowserEpoch=0,roomRowsKey=null;
  const clock=()=>performance.now(),role=()=>window.DreamRoom?.role||'solo';

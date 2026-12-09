@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const renderHTMLCache=new WeakMap();
 function renderCached(id,html){const node=$(id);if(renderHTMLCache.get(node)===html)return false;node.innerHTML=html;renderHTMLCache.set(node,html);return true;}
-const assets=['carnival.png','airship.svg','douyin.png','cruise.png','car.svg','balloon.png','rabbit.svg','kiss.png','cloud-realm.png'];
+const assets=['carnival.png','airship.svg','douyin.png','cruise.png','car.svg','balloon.png','rabbit.svg','kiss.png','heart.png'];
 let game=new DreamEngine(),busy=false,revealingBox=null,muted=true,log=[],offerStarted=0,lastShuffleGame='';
 const pool=()=>game.gifts||DreamEngine.GIFTS;
 const shuffling=()=>game.stageEvent?.kind==='shuffle'&&game.stageEvent.active===true;
@@ -18,7 +18,7 @@ function normalizeMoneyState(state){
  if(state.comparison){state.comparison={...state.comparison,alternative:roundGift(state.comparison.alternative)};if(state.result){const a=state.result.value,b=state.comparison.alternative.value;state.comparison.verdict=a>b?'win':a<b?'loss':'even';}}
  return before!==JSON.stringify([state.config,state.gifts,state.offer,state.result,state.original,state.lastDeclinedOffer,state.comparison,state.poolProposal]);
 }
-function art(g,cls='gift-art'){if(g.kind==='money'||g.kind==='drink')return `<span class="${cls} numeric-art kind-${g.kind}"><strong>${Number(g.value)}</strong><small>${g.kind==='money'?'元':'小口'}</small></span>`;const visual=g.items?.[0]||g;const i=DreamEngine.GIFTS.findIndex(x=>x.name===visual.name);const image=visual.name==='小心心'?'heart.png':assets[i];return `<img class="${cls}" src="assets/${image}" alt="${visual.name}">`;}
+function art(g,cls='gift-art'){if(g.kind==='money'||g.kind==='drink')return `<span class="${cls} numeric-art kind-${g.kind}"><strong>${Number(g.value)}</strong><small>${g.kind==='money'?'元':'小口'}</small></span>`;const visual=g.items?.[0]||g;const i=DreamEngine.GIFTS.findIndex(x=>x.name===visual.name);const image=visual.name==='云中秘境'?'cloud-realm.png':assets[i];return `<img class="${cls}" src="assets/${image}" alt="${visual.name}">`;}
 function tone(win=false){if(muted)return;try{const a=new(window.AudioContext||window.webkitAudioContext)();[0,1,2].forEach((n)=>{const o=a.createOscillator(),v=a.createGain();o.connect(v);v.connect(a.destination);o.frequency.value=(win?523:330)*[1,1.25,1.5][n];v.gain.setValueAtTime(.035,a.currentTime+n*.1);v.gain.exponentialRampToValueAtTime(.001,a.currentTime+n*.1+.35);o.start(a.currentTime+n*.1);o.stop(a.currentTime+n*.1+.4)});setTimeout(()=>a.close(),1000)}catch{}}
 function render(){if(game.stageEvent?.kind==='shuffle')lastShuffleGame=game.gameId;window.MobilePages?.render(game);const p=game.phase,playable=!window.DreamRoom||DreamRoom.canPlay(),pendingBox=window.DreamRoom?.pendingBox;document.body.dataset.phase=p;$('round').textContent=String(game.round).padStart(2,'0');$('progress').value=game.round;
 const hints={select:['先选一个，留住你的梦想','点击一个编号箱，作为本局保留箱。'],pricing:['等待庄家给你报价','本轮礼物已揭晓，庄家正在决定这一口价。'],open:['排除一个箱子，离梦想更近一步','打开其他箱子，看看哪份礼物与本局告别。'],offer:['这份估值，你愿意收下吗？','接受即终止本局；继续则放弃当前估值。'],final:['最后两箱，换还是不换？','保留原箱或换成另一箱，选择后立即揭晓。'],ended:['这一局，梦想已有答案','可以看看原箱，或重新开启一段梦想。']};$('phase').textContent=hints[p][0];$('hint').textContent=p==='open'?`再开 ${DreamEngine.QUOTE_ROUNDS.find(n=>n>game.round)-game.round} 个箱子，就会收到下一份报价。`:hints[p][1];
